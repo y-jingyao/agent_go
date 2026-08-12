@@ -1,0 +1,43 @@
+# Binaries (macOS)
+*.dylib
+*.test
+*.out
+
+# Go workspace files
+go.work
+go.work.sum
+
+# Test artifacts
+coverage.txt
+coverage.out
+*.coverprofile
+
+# Build output
+/bin/
+/dist/
+/build/
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+Icon?
+._*
+.Spotlight-V100
+.Trashes
+.fseventsd
+
+# IDE and editor
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.crush/
+# Env files
+.env
+.env.local
+.env.*.local
+
+# Logs
+*.log
