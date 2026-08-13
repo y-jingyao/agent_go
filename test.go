@@ -12,7 +12,7 @@ import (
 
 func main() {
 	apiKey := "sk-qwen257binstruct1mq4kmgguf"
-	url := "http://192.168.0.103/v1/chat/completions"
+	url := "http://192.168.0.100:8080/v1/chat/completions"
 
 	payload := map[string]any{
 		"model": "qwen2.5:7b",

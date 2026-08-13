@@ -33,7 +33,8 @@ Icon?
 *.swp
 *.swo
 *~
-.crush/
+*.txt
+
 # Env files
 .env
 .env.local
