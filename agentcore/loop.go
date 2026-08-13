@@ -220,7 +220,7 @@ func streamAssistantResponse(ctx *AgentContext, config *loopConfig, signal conte
 	if config.ConvertToLlm != nil {
 		llmMessages = config.ConvertToLlm(messages)
 	} else {
-		llmMessages = defaultConvertToLlm(messages)
+		llmMessages = ConvertToLlm(messages)
 	}
 
 	llmCtx := llm.Context{
@@ -329,7 +329,7 @@ func cloneMessage(m *AgentMessage) *AgentMessage {
 	return &c
 }
 
-func defaultConvertToLlm(messages []*AgentMessage) []llm.Message {
+func ConvertToLlm(messages []*AgentMessage) []llm.Message {
 	var out []llm.Message
 	for _, m := range messages {
 		if m.Role == llm.RoleUser || m.Role == llm.RoleAssistant || m.Role == llm.RoleToolResult {
