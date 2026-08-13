@@ -2,8 +2,6 @@
 
 用 Go 复刻 `@earendil-works/pi-agent-core`（通用 LLM Agent 运行时）的生产使用部分，并自实现 LLM 接入层（仅 OpenAI 兼容协议）。产出单二进制、无 Node.js 运行时依赖的 Agent 核心库。
 
-设计文档见 [`fangan.md`](fangan.md)。
-
 ## 目录结构
 
 ```
@@ -118,6 +116,3 @@ go vet ./...
 - `llm`：`httptest` mock SSE 验证 12 种事件、abort、HTTP 错误、partial JSON 修复、计价、模型清单
 - `agentcore`：行为契约测试（事件序列、工具调用、并行顺序、coercion、length 截断、terminate、steering、abort、消息引用同一性）
 
-## 技术方案
-
-实现细节、设计原则与行为契约清单见 [`fangan.md`](fangan.md)（基于对 `pi-mono` v0.84.1 的源码审计）。
