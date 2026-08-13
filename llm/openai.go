@@ -7,14 +7,16 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 	"time"
 )
 
 type chatMessage struct {
-	Role       string         `json:"role"`
-	Content    any            `json:"content,omitempty"`
-	ToolCalls  []chatToolCall `json:"tool_calls,omitempty"`
-	ToolCallID string         `json:"tool_call_id,omitempty"`
+	Role             string         `json:"role"`
+	Content          any            `json:"content,omitempty"`
+	ToolCalls        []chatToolCall `json:"tool_calls,omitempty"`
+	ToolCallID       string         `json:"tool_call_id,omitempty"`
+	ReasoningContent *string        `json:"reasoning_content,omitempty"`
 }
 
 type chatToolCall struct {
@@ -52,6 +54,7 @@ type chatCompletionRequest struct {
 	Temperature     *float64       `json:"temperature,omitempty"`
 	MaxTokens       *int64         `json:"max_tokens,omitempty"`
 	ReasoningEffort string         `json:"reasoning_effort,omitempty"`
+	Thinking        any            `json:"thinking,omitempty"`
 	User            string         `json:"user,omitempty"`
 }
 
@@ -145,9 +148,10 @@ func OpenAIStream(ctx context.Context, model Model, msgCtx Context, opts Options
 }
 
 func buildChatRequest(model Model, context Context, opts Options) chatCompletionRequest {
+	compat := resolveCompat(model)
 	req := chatCompletionRequest{
 		Model:         model.ID,
-		Messages:      buildChatMessages(context),
+		Messages:      buildChatMessages(context, compat),
 		Stream:        true,
 		StreamOptions: &streamOptions{IncludeUsage: true},
 		Temperature:   opts.Temperature,
@@ -163,7 +167,15 @@ func buildChatRequest(model Model, context Context, opts Options) chatCompletion
 			},
 		})
 	}
-	if opts.Reasoning != "" && opts.Reasoning != "off" {
+
+	reasoningOn := opts.Reasoning != "" && opts.Reasoning != "off"
+	if compat.ThinkingFormat == "deepseek" && model.Reasoning {
+		if reasoningOn {
+			req.Thinking = map[string]string{"type": "enabled"}
+		} else if model.ThinkingLevelMap == nil || model.ThinkingLevelMap["off"] != nil {
+			req.Thinking = map[string]string{"type": "disabled"}
+		}
+	} else if reasoningOn {
 		req.ReasoningEffort = opts.Reasoning
 	}
 	if opts.SessionID != "" {
@@ -172,7 +184,30 @@ func buildChatRequest(model Model, context Context, opts Options) chatCompletion
 	return req
 }
 
-func buildChatMessages(context Context) []chatMessage {
+func resolveCompat(model Model) OpenAICompat {
+	detected := detectCompat(model)
+	compat := detected
+	if model.Compat.RequiresReasoningContentOnAssistantMessages {
+		compat.RequiresReasoningContentOnAssistantMessages = true
+	}
+	if model.Compat.ThinkingFormat != "" {
+		compat.ThinkingFormat = model.Compat.ThinkingFormat
+	}
+	return compat
+}
+
+func detectCompat(model Model) OpenAICompat {
+	isDeepSeek := model.Provider == "deepseek" || strings.Contains(model.BaseURL, "api.deepseek.com")
+	if isDeepSeek {
+		return OpenAICompat{
+			RequiresReasoningContentOnAssistantMessages: true,
+			ThinkingFormat: "deepseek",
+		}
+	}
+	return OpenAICompat{ThinkingFormat: "openai"}
+}
+
+func buildChatMessages(context Context, compat OpenAICompat) []chatMessage {
 	var out []chatMessage
 	if context.SystemPrompt != "" {
 		out = append(out, chatMessage{Role: "system", Content: context.SystemPrompt})
@@ -182,7 +217,7 @@ func buildChatMessages(context Context) []chatMessage {
 		case RoleUser:
 			out = append(out, chatMessage{Role: "user", Content: buildUserContent(m.Content)})
 		case RoleAssistant:
-			out = append(out, buildAssistantMessage(m))
+			out = append(out, buildAssistantMessage(m, compat))
 		case RoleToolResult:
 			out = append(out, chatMessage{
 				Role:       "tool",
@@ -230,8 +265,25 @@ func buildTextContent(content []ContentBlock) string {
 	return b.String()
 }
 
-func buildAssistantMessage(m Message) chatMessage {
+func buildAssistantMessage(m Message, compat OpenAICompat) chatMessage {
 	cm := chatMessage{Role: "assistant", Content: buildTextContent(m.Content)}
+
+	if compat.RequiresReasoningContentOnAssistantMessages {
+		var thinkingTexts []string
+		for _, b := range m.Content {
+			if b.Type == "thinking" && strings.TrimSpace(b.Thinking) != "" {
+				thinkingTexts = append(thinkingTexts, b.Thinking)
+			}
+		}
+		if len(thinkingTexts) > 0 {
+			rc := strings.Join(thinkingTexts, "\n")
+			cm.ReasoningContent = &rc
+		} else {
+			empty := ""
+			cm.ReasoningContent = &empty
+		}
+	}
+
 	for _, b := range m.Content {
 		if b.Type == "toolCall" && b.ToolCall != nil {
 			args, _ := json.Marshal(b.ToolCall.Arguments)

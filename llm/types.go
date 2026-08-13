@@ -134,6 +134,11 @@ type ModelCost struct {
 	Tiers []ModelCostTier `json:"tiers,omitempty"`
 }
 
+type OpenAICompat struct {
+	RequiresReasoningContentOnAssistantMessages bool   `json:"requiresReasoningContentOnAssistantMessages,omitempty"`
+	ThinkingFormat                              string `json:"thinkingFormat,omitempty"`
+}
+
 type Model struct {
 	ID               string             `json:"id"`
 	Name             string             `json:"name"`
@@ -148,6 +153,7 @@ type Model struct {
 	MaxTokens        int64              `json:"maxTokens"`
 	SamplingParams   map[string]any     `json:"samplingParams,omitempty"`
 	Headers          map[string]string  `json:"headers,omitempty"`
+	Compat           OpenAICompat       `json:"compat,omitempty"`
 }
 
 type Options struct {
